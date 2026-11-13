@@ -1,4 +1,4 @@
-"""将 Codex、Claude Code 的本机历史转换为统一会话结构。"""
+"""将 Codex、Claude Code、Qoder 的本机历史转换为统一会话结构。"""
 
 from __future__ import annotations
 
@@ -17,6 +17,16 @@ def source_dirs(config: dict, tool: str) -> list[Path]:
         return sorted(set(configured))
     if tool == "cursor":
         return cursor_data_dirs(config)
+    if tool == "qoder":
+        # Qoder CLI、Qoder CN 和 QoderWork/IDE 使用独立的数据根目录；
+        # 这些产品的会话文件均放在各自根目录下的 projects/ 中。
+        roots = [
+            os.environ.get("QODER_CONFIG_DIR", "~/.qoder"),
+            os.environ.get("QODERCN_CONFIG_DIR", "~/.qoder-cn"),
+            os.environ.get("QODERWORK_CONFIG_DIR", "~/.qoderwork"),
+            os.environ.get("QODERWORKCN_CONFIG_DIR", "~/.qoderworkcn"),
+        ]
+        return sorted(set(expand_path(root) for root in roots))
     default = os.environ.get("CODEX_HOME", "~/.codex") if tool == "codex" else "~/.claude"
     return [expand_path(default)]
 
@@ -98,6 +108,64 @@ def collect_codex_root(home: Path, config: dict, start: datetime, end: datetime,
 def collect_claude(config: dict, start: datetime, end: datetime, warnings: list[str]) -> list[dict]:
     return [session for root in source_dirs(config, "claude")
             for session in collect_claude_root(root, config, start, end, warnings)]
+
+
+def collect_qoder(config: dict, start: datetime, end: datetime, warnings: list[str]) -> list[dict]:
+    return [session for root in source_dirs(config, "qoder")
+            for session in collect_qoder_root(root, config, start, end, warnings)]
+
+
+def collect_qoder_root(root: Path, config: dict, start: datetime, end: datetime,
+                       warnings: list[str]) -> list[dict]:
+    """读取 Qoder CLI、QoderWork 和兼容 IDE 的 JSONL 会话。"""
+    grouped = {}
+    project_roots = [root / "projects", root / "cache" / "projects", root / "logs" / "sessions"]
+    project_roots = [path for path in project_roots if path.is_dir()]
+    if not project_roots:
+        return []
+    for projects in project_roots:
+        for path in sorted(projects.rglob("*.jsonl")):
+            if "subagents" in path.parts or path.name.endswith("-session.json"):
+                continue
+            events = []
+            directories = set()
+            session_id = path.stem
+            cwd = None
+            for line, item in read_jsonl(path, warnings):
+                if item.get("cwd"):
+                    directories.add(item["cwd"])
+                    cwd = item["cwd"]
+                if item.get("type") == "workspace-directories":
+                    for directory in item.get("directories", []):
+                        if isinstance(directory, str):
+                            directories.add(directory)
+                            cwd = cwd or directory
+                session_id = item.get("sessionId") or session_id
+                if (item.get("isSidechain") or item.get("isMeta")
+                        or item.get("isCompactSummary") or item.get("isVisibleInTranscriptOnly")):
+                    continue
+                role = item.get("type")
+                message = item.get("message")
+                if role not in {"user", "assistant"} or not isinstance(message, dict):
+                    continue
+                timestamp = parse_timestamp(item.get("timestamp"))
+                if timestamp is None or not start <= timestamp < end:
+                    continue
+                candidate = event(path, line, item.get("timestamp"), role,
+                                  text_content(message.get("content")), config, 1)
+                if candidate:
+                    candidate["cwd"] = cwd
+                    events.append(candidate)
+            if directories and any(not allowed_path(directory, config) for directory in directories):
+                continue
+            if not directories and config["include_dirs"]:
+                continue
+            selected = deduplicate(events, start, end)
+            if selected and session_id not in config["exclude_session_ids"] and allowed_path(cwd, config):
+                entry = grouped.setdefault(session_id, {"source": "qoder", "id": session_id,
+                                                        "cwd": cwd, "events": []})
+                entry["events"].extend(selected)
+    return list(grouped.values())
 
 
 

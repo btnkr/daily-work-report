@@ -29,6 +29,20 @@ python3 scripts/daily_report.py save --evidence <collect返回的evidence_file> 
 
 用 `python3 scripts/daily_report.py config` 查看设置；持久修改使用 `config --set '{"style":"detailed"}'`，只更新指定字段并保留其他配置。修改对象映射时先读取并合并已有项；无效配置不会覆盖原文件。临时覆盖不会修改配置。
 
+## 补充采集
+
+自动采集无资料，或用户明确使用的工具未被采集时，由当前 Agent 根据本机已安装工具、当前工作区和工具的数据目录定位会话记录。先检查路径和少量样本，确定格式后只读提取目标日期的用户消息与助手文字；不遍历整台电脑，不读取凭证或登录文件，不按文件修改时间推断消息日期。已有来源正常时，只补缺失部分。找不到记录或不能核对日期时说明缺失范围；仅在工具或数据位置无法判断时询问用户。
+
+发现现有解析器支持的数据目录时，用包含原有设置的临时配置指定 `sources` 后重新运行 `collect`；只有用户要求长期保存时才修改个人配置。格式不兼容时，将核对过的原文片段写入本次创建的临时 JSON 数组，再运行：
+
+```bash
+python3 scripts/daily_report.py collect --date YYYY-MM-DD --supplement <补充消息.json>
+```
+
+每条记录包含 `source`（实际工具名）、`session_id`、`timestamp`（带时区的 ISO 时间）、`role`（`user` 或 `assistant`）、`text`（原文片段）、`cwd`（原记录中的工作目录，未知填 `null`）、`source_file`（可回查的本机原文件绝对路径），以及 `source_line`（从 1 开始的行号）或 `source_key`（数据库键或 JSON 定位）。跳过系统注入、压缩摘要、思考过程和完整工具输出；不得补造时间、目录或完成结论。
+
+脚本对补充消息执行日期筛选、目录过滤、会话排除、脱敏及去重，和自动资料一起归档；后续沿用 `save` 的覆盖保护。正文有新增补充材料时应生成更新稿，即使原有自动采集结果为 `up_to_date`。成功保存后清理本次补充文件及临时配置，保留原始记录和归档证据。
+
 ## 配置
 
 默认读取 `~/.config/daily-work-report/config.json`，也可用 `DAILY_WORK_REPORT_CONFIG` 或 `--config` 指定。仅需填写要修改的项，字段见下表。路径支持 `~`、环境变量，相对路径按运行目录解析。
@@ -73,8 +87,11 @@ Git 提交涉及任一排除路径时，保守跳过整条提交，避免提交�
 | `sources.codex` | 含 `sessions/` 或 `archived_sessions/` 的数据根目录 | `CODEX_HOME` 或 `~/.codex` |
 | `sources.claude` | 含 `projects/` 或 `history.jsonl` 的数据根目录 | `~/.claude` |
 | `sources.cursor` | 含 `workspaceStorage/`、`globalStorage/` 的 User 目录 | 当前系统的应用数据目录 |
+| `sources.qoder` | 含 `projects/` 的 Qoder 数据根目录；可配置多个根目录 | `~/.qoder`、`~/.qoder-cn`、`~/.qoderwork`、`~/.qoderworkcn` |
 
 每项均可包含多个路径，显式路径替代该工具的自动发现。修改 `sources` 中某个工具时，会保留其他工具的配置。
+
+Qoder CLI 的会话通常位于 `~/.qoder/projects/`，Qoder CN 使用 `~/.qoder-cn/projects/`。旧版 Qoder IDE 可能位于同一根目录的 `cache/projects/*/conversation-history/`，旧版 CLI 还可能只有 `logs/sessions/`。QoderWork 或部分 IDE/桌面版本使用独立的 `~/.qoderwork/projects/`（CN 版本可能是 `~/.qoderworkcn/projects/`）。这些 JSONL 会话采用相近的记录格式，工具会统一读取并标记为 `qoder` 来源；产品之间的历史不会自动互相同步。若某个客户端只把历史保存在自己的应用数据库中，自动发现不会猜测或读取该数据库，可将实际的 `projects` 数据根目录写入 `sources.qoder`。
 
 ### Cursor 数据位置
 

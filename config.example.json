@@ -2,7 +2,9 @@
   "output_dir": "~/daily-work-reports",
   "style": "brief",
   "timezone": "Asia/Shanghai",
-  "sources": {},
+  "sources": {
+    "qoder": []
+  },
   "project_roots": [],
   "repositories": [],
   "exclude_dirs": [],

@@ -57,8 +57,8 @@ def normalize_settings(settings: dict) -> dict:
         if old_key in settings:
             old_value = settings.pop(old_key)
             sources.setdefault(tool, old_value if tool == "cursor" else [old_value])
-    if sources.keys() - {"codex", "claude", "cursor"}:
-        raise ValueError("Unknown source: " + ", ".join(sorted(sources.keys() - {"codex", "claude", "cursor"})))
+    if sources.keys() - {"codex", "claude", "cursor", "qoder"}:
+        raise ValueError("Unknown source: " + ", ".join(sorted(sources.keys() - {"codex", "claude", "cursor", "qoder"})))
     for tool, paths in sources.items():
         if not isinstance(paths, list) or not all(isinstance(path, str) and path.strip() for path in paths):
             raise ValueError(f"sources.{tool} must be a list of non-empty directory paths")

@@ -21,6 +21,7 @@ def main() -> int:
     collect = commands.add_parser("collect", help="Collect evidence without calling a model")
     collect.add_argument("--date")
     collect.add_argument("--exclude-session", action="append", default=[])
+    collect.add_argument("--supplement", help="JSON source messages collected by the current Agent")
     collect.add_argument("--print", dest="print_payload", action="store_true")
     save = commands.add_parser("save", help="Save Markdown; preserve existing reports by default")
     save.add_argument("--evidence", required=True)
@@ -59,7 +60,7 @@ def main() -> int:
             return 0
         config = load_config(args.config, args.output_dir)
         mode = args.mode or config["style"]
-        payload = build_payload(config, args.date, args.exclude_session)
+        payload = build_payload(config, args.date, args.exclude_session, args.supplement)
         payload["report_mode"] = mode
         # 预览不落盘，便于核对采集范围。
         if args.print_payload:
