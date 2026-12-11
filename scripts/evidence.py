@@ -123,7 +123,7 @@ def read_jsonl(path: Path, warnings: list[str]):
 
 
 
-def event(path: Path, line: int, timestamp, role: str, text: str, config: dict, priority: int = 0) -> dict | None:
+def event(path: Path, line: int | None, timestamp, role: str, text: str, config: dict, priority: int = 0) -> dict | None:
     # 保留原文摘要及来源位置，避免截断后误合并，也便于必要时回查。
     at = parse_timestamp(timestamp)
     text = normalize_text(text)
@@ -156,7 +156,9 @@ def deduplicate(events: list[dict], start: datetime, end: datetime) -> list[dict
         if not duplicate:
             selected.append(candidate)
             seen[key].append(timestamp)
-    return sorted(selected, key=lambda item: (parse_timestamp(item["at"]), item["source_file"], item["source_line"]))
+    return sorted(selected, key=lambda item: (
+        parse_timestamp(item["at"]), item["source_file"], item["source_line"] or 0
+    ))
 
 
 

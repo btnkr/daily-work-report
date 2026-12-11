@@ -88,6 +88,7 @@ Git 提交涉及任一排除路径时，保守跳过整条提交，避免提交�
 | `sources.claude` | 含 `projects/` 或 `history.jsonl` 的数据根目录 | `~/.claude` |
 | `sources.cursor` | 含 `workspaceStorage/`、`globalStorage/` 的 User 目录 | 当前系统的应用数据目录 |
 | `sources.qoder` | 含 `projects/` 的 Qoder 数据根目录；可配置多个根目录 | `~/.qoder`、`~/.qoder-cn`、`~/.qoderwork`、`~/.qoderworkcn` |
+| `sources.agy` | 含 `conversations/` 或 `history.jsonl` 的 Antigravity CLI 数据根目录 | `~/.gemini/antigravity-cli` |
 
 每项均可包含多个路径，显式路径替代该工具的自动发现。修改 `sources` 中某个工具时，会保留其他工具的配置。
 
@@ -110,7 +111,7 @@ Windows 盘符路径只在 WSL 中转换成其默认挂载路径，不在原生 
 
 ## 证据与保存
 
-`_raw/YYYY-MM-DD/<版本摘要>.json` 包含按项目归组的会话、提交及当前工作区快照。版本摘要基于整份素材（含快照和篇幅），排除仅采集时间的变化；它与判断日期素材变化的 `evidence_digest` 用途不同。新素材另存版本，相同版本复用，不覆盖已有文件。消息保留 `id`、`source_file`、`source_line` 和截断标记，Cursor 另有 `source_key`，可回查数据库中的键或内联数组位置。日期按消息时间和 Git committer timestamp 筛选；没有作者邮箱时跳过提交并告警。`git_only` 是无会话的提交项目，`unattached_sessions` 是无法归属的会话。
+`_raw/YYYY-MM-DD/<版本摘要>.json` 包含按项目归组的会话、提交及当前工作区快照。版本摘要基于整份素材（含快照和篇幅），排除仅采集时间的变化；它与判断日期素材变化的 `evidence_digest` 用途不同。新素材另存版本，相同版本复用，不覆盖已有文件。消息保留 `id`、`source_file` 和截断标记，使用 `source_line` 或 `source_key` 回查原文。日期按消息时间和 Git committer timestamp 筛选；没有作者邮箱时跳过提交并告警。`git_only` 是无会话的提交项目，`unattached_sessions` 是无法归属的会话。
 
 证据中的 `sources` 表示各工具的数据目录是否发现，与个人配置中用于指定目录的 `sources` 结构不同；不要把采集状态回写到配置。
 
@@ -120,7 +121,7 @@ Windows 盘符路径只在 WSL 中转换成其默认挂载路径，不在原生 
 
 `saved` 或 `unchanged` 表示成稿已在返回路径；`up_to_date` 表示采集摘要与已有正文状态一致，应展示该文件。不同候选一律返回 `review_required`，由 Agent 在对话中展示更新稿，用户明确覆盖后再传 `--replace`。用户模板、补充材料不会被采集摘要自动记录。
 
-回查 JSONL 时只读取相关 `source_file`、`source_line` 周边；Cursor 使用 `source_key` 定位，避免将数据库当文本文件读取。默认摘要不需要公开完整来源，用户要求核对或详细复盘时再给相关证据。
+回查 JSONL 时只读取相关 `source_file`、`source_line` 周边；Cursor 和 `agy` 的数据库记录使用 `source_key` 定位。默认摘要不需要公开完整来源，用户要求核对或详细复盘时再给相关证据。
 
 ## 解析边界
 
@@ -132,3 +133,4 @@ Cursor IDE 读取 User 目录中 workspaceStorage 与 globalStorage 的 SQLite �
 
 数据库消息的 `source_key` 为 `bubbleId:会话:消息` 时，在 `cursorDiskKV` 精确查询该键；包含 `:conversation:索引` 时，先按前面的原键读取 JSON，再定位 conversation 数组。只读回查必要片段并继续脱敏。
 
+`agy` 只读解析 `conversations/*.db` 中目前可识别的会话步骤，使用各步骤的创建时间、用户输入和助手可见文字，跳过思考过程及工具输出。数据库记录使用 `source_key` 中的 `steps.idx` 回查对应行。会话没有可用的数据库用户消息时，从 `history.jsonl` 补采有会话 ID 和时间戳的用户输入。项目归属来自会话记录的工作区路径或输入历史；已知工作区跨出配置范围时跳过整条会话。需要采集其他平台或自定义路径的记录时，将可访问的数据目录填入 `sources.agy`。

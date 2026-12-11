@@ -3,7 +3,8 @@
   "style": "brief",
   "timezone": "Asia/Shanghai",
   "sources": {
-    "qoder": []
+    "qoder": [],
+    "agy": []
   },
   "project_roots": [],
   "repositories": [],

@@ -17,6 +17,8 @@ def source_dirs(config: dict, tool: str) -> list[Path]:
         return sorted(set(configured))
     if tool == "cursor":
         return cursor_data_dirs(config)
+    if tool == "agy":
+        return [expand_path("~/.gemini/antigravity-cli")]
     if tool == "qoder":
         # Qoder CLI、Qoder CN 和 QoderWork/IDE 使用独立的数据根目录；
         # 这些产品的会话文件均放在各自根目录下的 projects/ 中。

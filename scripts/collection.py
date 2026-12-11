@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from agy_history import collect_agy
 from config_settings import expand_path
 from cursor_history import collect_cursor
 from evidence import allowed_path, day_bounds, deduplicate, event, fingerprint, parse_timestamp, within
@@ -70,6 +71,7 @@ def build_payload(config: dict, date: str | None, exclude_ids: list[str] | None 
     config["exclude_session_ids"] = [*config["exclude_session_ids"], *(exclude_ids or [])]
     start, end = day_bounds(date, config["tz"])
     warnings = []
+    agy_roots = source_dirs(config, "agy")
     detected = {
         "codex": any((root / directory).is_dir() for root in source_dirs(config, "codex")
                      for directory in ("sessions", "archived_sessions")),
@@ -78,6 +80,8 @@ def build_payload(config: dict, date: str | None, exclude_ids: list[str] | None 
         "qoder": any((root / directory).is_dir() for root in source_dirs(config, "qoder")
                      for directory in ("projects", "cache/projects", "logs/sessions")),
         "cursor": any(path.is_dir() for path in source_dirs(config, "cursor")),
+        "agy": any((root / "history.jsonl").is_file() or (root / "conversations").is_dir()
+                   for root in agy_roots),
     }
     for tool, paths in config["sources"].items():
         for path in paths:
@@ -85,7 +89,8 @@ def build_payload(config: dict, date: str | None, exclude_ids: list[str] | None 
                 warnings.append(f"Configured {tool} data directory not found: {path}")
     sessions = (collect_codex(config, start, end, warnings)
                 + collect_claude(config, start, end, warnings)
-                + collect_qoder(config, start, end, warnings))
+                + collect_qoder(config, start, end, warnings)
+                + collect_agy(agy_roots, config, start, end, warnings))
     sessions += collect_cursor(config, start, end, warnings, event, allowed_path)
     if supplement is not None:
         extra = supplemental_sessions(expand_path(supplement), config, start, end)
@@ -143,6 +148,10 @@ def build_payload(config: dict, date: str | None, exclude_ids: list[str] | None 
     stable = json.loads(json.dumps(payload))
     # 日期素材和当前快照分别计算摘要，今天的脏文件不触发历史日报更新。
     stable.pop("generated_at")
+    # 没有 agy 素材时沿用已有日报的日期摘要。
+    if not stable["counts"]["agy_sessions"]:
+        del stable["counts"]["agy_sessions"]
+        del stable["sources"]["agy"]
     snapshots = []
     for stream in stable["workstreams"]:
         if stream["git"]:

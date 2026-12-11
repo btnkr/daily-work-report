@@ -14,6 +14,7 @@
 - Codex、Claude Code
 - Cursor IDE Composer
 - Qoder CLI（以及使用相同 JSONL 会话格式的 QoderWork）
+- Google Antigravity CLI（`agy`）
 
 Qoder CLI、Qoder 客户端和 IDE 的历史目录彼此独立；工具会扫描已存在的兼容 JSONL 目录并合并结果。
 
@@ -128,7 +129,7 @@ npx skills update daily-work-report -g
 - `output_dir`：日报和采集证据的保存目录
 - `style`：`brief` 或 `detailed`
 - `timezone`：日报日期使用的时区
-- `sources`：Codex、Claude Code、Cursor、Qoder 的会话数据目录
+- `sources`：Codex、Claude Code、Cursor、Qoder、`agy` 的会话数据目录
 - `repositories`：逐个维护的 Git 仓库路径
 - `project_roots`：自动扫描仓库的父目录
 - `exclude_dirs`：排除目录
