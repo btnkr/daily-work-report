@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import re
 import sys
@@ -35,6 +36,7 @@ def main() -> int:
         command.add_argument("--output-dir")
         command.add_argument("--mode", choices=("brief", "detailed"))
     args = parser.parse_args()
+    writing_to = None
     try:
         if args.command == "config":
             path = update_config(args.config, json.loads(args.changes)) if args.changes else config_file(args.config)
@@ -56,6 +58,7 @@ def main() -> int:
                 mode = evidence.get("report_mode")
                 if mode is None:
                     mode = load_config(args.config)["style"]
+            writing_to = output_dir
             print(json.dumps(save_report(output_dir, evidence, candidate, mode, args.replace), ensure_ascii=False))
             return 0
         config = load_config(args.config, args.output_dir)
@@ -66,6 +69,7 @@ def main() -> int:
         if args.print_payload:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
             return 0
+        writing_to = config["output_dir"]
         evidence_file = archive_evidence(config["output_dir"], payload)
         print(json.dumps({
             "evidence_file": str(evidence_file),
@@ -81,7 +85,14 @@ def main() -> int:
         }, ensure_ascii=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError, ZoneInfoNotFoundError, re.error) as error:
-        print(f"daily-work-report: {error}", file=sys.stderr)
+        if writing_to is not None and isinstance(error, OSError) and (
+            isinstance(error, PermissionError) or error.errno == errno.EROFS
+        ):
+            path = error.filename2 or error.filename or writing_to
+            print(f'daily-work-report: Cannot write output at "{path}" ({error.strerror or error}). '
+                  'Retry with --output-dir "<writable-directory>".', file=sys.stderr)
+        else:
+            print(f"daily-work-report: {error}", file=sys.stderr)
         return 2
 
 

@@ -4,7 +4,7 @@
 
 ## 环境处理
 
-安装、首次运行或命令报错时，确认 Python 3.10+、Git 和配置时区可用。选择当前宿主已有的解释器，例如 Windows 的 `python`、`py -3` 或 POSIX 环境的 `python3`，不要固定使用某个系统路径。以下命令中的 `python3` 仅作示例。
+安装、首次运行或遇到解释器或依赖错误时，确认 Python 3.10+、Git 和配置时区可用。选择当前宿主已有的解释器，例如 Windows 的 `python`、`py -3` 或 POSIX 环境的 `python3`，不要固定使用某个系统路径。以下命令中的 `python3` 仅作示例。
 
 优先使用当前打开工作区绑定的 Python，但先确认它能在当前终端执行、满足版本要求并访问会话数据和输出目录。Windows 与 WSL 属于不同运行环境，不混用两侧的解释器和路径；没有合适的工作区解释器时，使用当前宿主可用的 Python。
 
@@ -26,6 +26,8 @@ python3 scripts/daily_report.py save --evidence <collect返回的evidence_file> 
 以采集结果中的实际 `evidence_file`、`report_file`、`report_mode` 为准，不根据命令示例拼接文件路径。缺省时区为 `Asia/Shanghai`，输出目录为 `~/daily-work-reports/`；解释“今天”“昨天”时按实际配置计算。
 
 两命令均支持 `--output-dir` 和 `--config`。采集时目录优先级：命令行 > 配置 > `~/daily-work-reports/`；保存时默认找到证据路径中的 `_raw` 并使用其父目录，显式参数可覆盖。
+
+输出路径不可写时，按报错中的路径定位问题，使用 `--output-dir "<可写目录>"` 重试。
 
 用 `python3 scripts/daily_report.py config` 查看设置；持久修改使用 `config --set '{"style":"detailed"}'`，只更新指定字段并保留其他配置。修改对象映射时先读取并合并已有项；无效配置不会覆盖原文件。临时覆盖不会修改配置。
 
@@ -114,6 +116,8 @@ Windows 盘符路径只在 WSL 中转换成其默认挂载路径，不在原生 
 `_raw/YYYY-MM-DD/<版本摘要>.json` 包含按项目归组的会话、提交及当前工作区快照。版本摘要基于整份素材（含快照和篇幅），排除仅采集时间的变化；它与判断日期素材变化的 `evidence_digest` 用途不同。新素材另存版本，相同版本复用，不覆盖已有文件。消息保留 `id`、`source_file` 和截断标记，使用 `source_line` 或 `source_key` 回查原文。日期按消息时间和 Git committer timestamp 筛选；没有作者邮箱时跳过提交并告警。`git_only` 是无会话的提交项目，`unattached_sessions` 是无法归属的会话。
 
 证据中的 `sources` 表示各工具的数据目录是否发现，与个人配置中用于指定目录的 `sources` 结构不同；不要把采集状态回写到配置。
+
+证据归档、`collect --print` 和 `save` 写出的正文会将识别到的裸 JWT 和带 `Bearer` 前缀的 JWT 替换为 `[REDACTED]`。
 
 `evidence_digest` 反映目标日期素材，`snapshot_digest` 单独反映当前工作区状态；当前快照变化不会触发历史日报重写。证据格式版本为 2，旧版本首次检查可能出现一次摘要变化。
 

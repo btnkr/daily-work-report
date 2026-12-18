@@ -6,6 +6,7 @@ import json
 import os
 import re
 import tempfile
+from base64 import urlsafe_b64decode
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -32,6 +33,25 @@ SECRET_PATTERNS = (
     r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*",
     r"(?i)\b(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+",
 )
+JWT_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:(?i:\bBearer)\s+)?(?P<header>[A-Za-z0-9_-]{8,})\."
+    r"(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
+    r"|[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*)(?![A-Za-z0-9_-])"
+)
+
+
+def redact_jwts(text: str) -> str:
+    def replace(match: re.Match) -> str:
+        encoded = match["header"]
+        try:
+            header = json.loads(urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+        except (ValueError, RecursionError):
+            return match[0]
+        if isinstance(header, dict) and isinstance(header.get("alg"), str):
+            return "[REDACTED]"
+        return match[0]
+
+    return JWT_PATTERN.sub(replace, text)
 
 
 def expand_path(value: str) -> Path:

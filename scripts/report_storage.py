@@ -7,8 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from config_settings import atomic_write
-from evidence import fingerprint
+from config_settings import atomic_write, redact_jwts
+from evidence import fingerprint, redact_evidence_jwts
 
 def report_paths(output_dir: Path, date: str, mode: str) -> tuple[Path, Path]:
     if mode not in ("brief", "detailed"):
@@ -72,7 +72,7 @@ def save_report(output_dir: Path, evidence: dict, candidate: str, mode: str = "b
     if evidence.get("has_evidence") is False:
         raise ValueError("No dated evidence; report was not saved")
     target, state = report_paths(output_dir, date, mode)
-    content = candidate.replace("\r\n", "\n").replace("\r", "\n").rstrip() + "\n"
+    content = redact_jwts(candidate).replace("\r\n", "\n").replace("\r", "\n").rstrip() + "\n"
     status = "saved"
     if target.exists() and not replace:
         if target.read_text(encoding="utf-8") == content:
@@ -80,7 +80,7 @@ def save_report(output_dir: Path, evidence: dict, candidate: str, mode: str = "b
         else:
             return {"status": "review_required", "path": str(target)}
     target.parent.mkdir(parents=True, exist_ok=True)
-    evidence_file = archive_evidence(output_dir, evidence)
+    evidence_file = archive_evidence(output_dir, redact_evidence_jwts(evidence))
     if status == "saved":
         if replace:
             atomic_write(target, content)

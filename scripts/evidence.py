@@ -9,7 +9,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from config_settings import expand_path
+from config_settings import expand_path, redact_jwts
 
 NOISE_PREFIXES = (
     "# AGENTS.md instructions", "<environment_context>", "<skills_instructions>",
@@ -100,10 +100,21 @@ def clean_text(text: str, config: dict) -> tuple[str, bool]:
     text = text.strip()
     if not text or text.startswith(NOISE_PREFIXES):
         return "", False
+    text = redact_jwts(text)
     for pattern in config["redactions"]:
         text = pattern.sub("[REDACTED]", text)
     truncated = len(text) > config["max_text_chars"]
     return text[:config["max_text_chars"]] + ("…" if truncated else ""), truncated
+
+
+def redact_evidence_jwts(value):
+    if isinstance(value, str):
+        return redact_jwts(value)
+    if isinstance(value, list):
+        return [redact_evidence_jwts(item) for item in value]
+    if isinstance(value, dict):
+        return {key: redact_evidence_jwts(item) for key, item in value.items()}
+    return value
 
 
 

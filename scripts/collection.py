@@ -11,7 +11,7 @@ from pathlib import Path
 from agy_history import collect_agy
 from config_settings import expand_path
 from cursor_history import collect_cursor
-from evidence import allowed_path, day_bounds, deduplicate, event, fingerprint, parse_timestamp, within
+from evidence import allowed_path, day_bounds, deduplicate, event, fingerprint, parse_timestamp, redact_evidence_jwts, within
 from git_activity import collect_git, find_repos, git_root
 from session_history import collect_claude, collect_codex, collect_qoder, source_dirs
 
@@ -144,7 +144,8 @@ def build_payload(config: dict, date: str | None, exclude_ids: list[str] | None 
     }
     payload["has_evidence"] = bool(sessions or payload["git_only"])
     if not payload["has_evidence"]:
-        payload["warnings"].append("No dated sessions or matching author commits found; do not generate a report")
+        payload["warnings"].append("No dated evidence available; do not generate a report")
+    payload = redact_evidence_jwts(payload)
     stable = json.loads(json.dumps(payload))
     # 日期素材和当前快照分别计算摘要，今天的脏文件不触发历史日报更新。
     stable.pop("generated_at")

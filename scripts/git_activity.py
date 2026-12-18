@@ -104,7 +104,8 @@ def collect_git(repo: Path, config: dict, start: datetime, end: datetime, warnin
     emails = {email.casefold() for email in emails if email}
     commits = []
     if not emails:
-        warnings.append(f"No author email for {repo}; commits omitted")
+        warnings.append(f"Git commits not collected for {repo}: no author email configured. "
+                        "Set author_emails in the report config or set Git user.email for this repository.")
     else:
         for record in commit_records(repo, warnings):
             parts = record.rstrip("\n").split("\0", 4)
